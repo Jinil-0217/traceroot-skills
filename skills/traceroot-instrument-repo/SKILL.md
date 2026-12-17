@@ -38,11 +38,7 @@ invoking this, and re-deriving those costs a round trip to reach the same answer
 ## Workflow
 
 ### 1. API key (non-blocking — skip if you were told it is set)
-traceroot reads `TRACEROOT_API_KEY` from the process environment. The SDK does not load `.env`
-itself, so a key kept there only reaches it if the file is loaded before the SDK import — the
-language reference's snippet already does this (`load_dotenv()` in Python, `import 'dotenv/config'`
-in Node). Do not grep or print the key to
-confirm; if the SDK reports at runtime that it is missing, say so then. If it is **not** set, do not stop: still add the instrumentation (it reads the key from the environment at runtime), and tell the user they must set `TRACEROOT_API_KEY` — found in the traceroot UI under project settings — before running the verification step. Never hardcode or print the key. Only stop early if you cannot determine which service/runtime to instrument (see step 3).
+The SDK reads `TRACEROOT_API_KEY` from the process environment during initialization. Use the env file or credential location supplied by setup. Load the file on the application's normal path before initialization. If application code reads credentials during import, preserve its existing load order. Never inspect or print the key. With no key, complete the code changes and explain how to set the project key before verification.
 
 ### 2. Analyze (read-only — do not edit yet)
 - Detect the runtime (Python or TypeScript/Node.js). Read the dependency manifest (`pyproject.toml`/`requirements.txt` or `package.json`) and scan imports to see what is actually used.
@@ -64,7 +60,7 @@ rather than fetching a docs page. Don't assume a library is unsupported without 
 If the target service is clear and the user asked to instrument now, proceed. If it is ambiguous (monorepo, multiple entrypoints), state your plan in one line and ask before editing.
 
 ### 4. Install + initialize
-Install the SDK and initialize **once, at the entry point the server actually runs, before any LLM library imports**, enabling only the integrations the project actually uses. `if __name__ == "__main__"` does not run under `uvicorn app:app`. Next.js must use `instrumentation.ts` on the Node.js runtime, not the edge runtime. Follow the language reference:
+Use the service directory and run command supplied by the caller when available. Install the SDK and initialize once per serving process during startup, before the first model call or observed function. Enable the integrations the service uses. Run the existing test command with `TRACEROOT_ENABLED=false` so imports or lazy initialization during tests cannot export test traces. `if __name__ == "__main__"` does not run under `uvicorn app:app`. Next.js must use `instrumentation.ts` on the Node.js runtime, not the edge runtime. Follow the language reference:
 - Python → `references/python-instrument.md`
 - TypeScript/Node.js → `references/ts-instrument.md`
 

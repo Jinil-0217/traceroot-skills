@@ -2,7 +2,7 @@
 
 ## Initialize once
 
-Call `TraceRoot.initialize()` at the application entry point, before any LLM library imports. Load env vars first.
+Initialize once in the application's startup function before its first instrumented call. Load environment variables before initialization. Preserve the existing environment load order for modules that read their own credentials during import.
 
 Next.js loads `instrumentation.ts` on the edge runtime too. A top-level import of `@traceroot-ai/traceroot` loads `node:child_process` through git detection, so the edge runtime cannot load that file. Import the SDK and the provider modules inside `register()`, and only when `process.env.NEXT_RUNTIME === 'nodejs'`:
 
@@ -20,24 +20,21 @@ export async function register() {
 }
 ```
 
-Other Node apps import the SDK at the entry point, before any LLM library:
+For a Node service, add the following to its existing startup function. Pass the provider modules the service uses.
 
 ```typescript
-import 'dotenv/config'; // must come before TraceRoot import
+import { config } from 'dotenv';
 import { TraceRoot } from '@traceroot-ai/traceroot';
 import OpenAI from 'openai';
-import Anthropic from '@anthropic-ai/sdk';
-import * as lcCallbackManager from '@langchain/core/callbacks/manager';
 
-TraceRoot.initialize({
-  instrumentModules: {
-    openAI: OpenAI,       // auto-instruments all OpenAI calls
-    anthropic: Anthropic, // auto-instruments Anthropic calls
-    langchain: lcCallbackManager,  // see LangChain note below
-  },
-  // Use only the modules present in the project
-});
+function startService() {
+  config();
+  TraceRoot.initialize({ instrumentModules: { openAI: OpenAI } });
+  // Continue with the service's existing startup.
+}
 ```
+
+Run the service's tests with `TRACEROOT_ENABLED=false`. An observed function can initialize the SDK lazily when a project key is present.
 
 `TRACEROOT_API_KEY` is read from the environment automatically. No need to pass it explicitly.
 
