@@ -18,6 +18,11 @@ npx skills add traceroot-ai/traceroot-skills --skill traceroot-cli
 npx skills add traceroot-ai/traceroot-skills --skill traceroot-eval
 ```
 
+The direct installer can install every skill listed in this repository. In traceroot CLI 0.11.0,
+`traceroot skills list` and `traceroot skills install` use the two skills packaged with that
+release, `traceroot-instrument-repo` and `traceroot-quickstart`. Use the direct installer above
+for the full catalog with that CLI version.
+
 Or point any coding agent (Claude Code, Codex, Cursor, …) at this repo:
 
 > Install the traceroot AI skill from https://github.com/traceroot-ai/traceroot-skills and use it to add tracing to this application with traceroot following best practices.
@@ -53,20 +58,30 @@ CLI bundles it:
 }
 ```
 
-All four fields are required. `npm run check:manifest` enforces that, and that every entry names a
-directory under `skills/` and every such directory has exactly one entry; CI runs it on every pull
-request.
+All four fields are required. Every entry on `main` belongs to the public catalog, including
+entries with `bundledWithCli: false`. The flag selects candidates for a CLI release's offline
+package. An installed CLI's bundled contents depend on its release.
 
-## How consumers get the text
+### Publishing a skill
 
-This repository is not an installable package — `package.json` is private and exists only to host
-the check above. What it is instead is the single source for every skill's text: a consumer takes a
-copy pinned to a commit here rather than resolving a version range.
+Add the manifest entry and its `skills/<name>/` directory in the same change. The directory is
+the installation unit. Its `SKILL.md` declares a matching YAML `name` and nonempty `description`.
+Include references, examples and other files needed by the workflow inside that directory.
+Consumers that follow this catalog resolve the commit of `main`, then read the manifest and skill
+files from that commit. Merging a change makes it available for discovery there. Refreshing files
+already installed by an agent requires a new install.
 
-The [traceroot CLI](https://github.com/traceroot-ai/traceroot-cli) does exactly that. It vendors
-every skill whose `bundledWithCli` is `true`, recording the commit it copied from and a SHA-256
-per file, and its own CI re-hashes the copy on every pull request — so a hand-edit to the vendored
-tree fails there instead of shipping. Moving to newer skill text is a deliberate change to that
-recorded commit.
+- Use lowercase letters, digits and single hyphens in skill names, up to 64 characters. File
+  and directory names within the skill can use ASCII letters, numbers, underscores, hyphens
+  and dots, up to 100 characters per segment. Skip leading or trailing dots, reserved device
+  names, symbolic links and names differing only by letter case.
+- Use relative Markdown links or reference definitions for bundled files. Destinations resolve
+  relative to the Markdown file. Inline code paths such as `references/guide.md` resolve from
+  the skill root. Use the exact filename and include a fragment when linking to a section.
+- Keep the manifest and each skill file within 1 MiB. For whole-repository archive consumers,
+  CI checks a source budget of 4 MiB of tracked files, 1,024 files and directories in total,
+  and 240 bytes per repository-relative path. This leaves room for tar headers and compression
+  in a consumer that accepts 8 MiB compressed, 16 MiB decompressed and 4,096 archive entries.
 
-So edit skills here. A copy that disagrees with this repository is a bug in the copy.
+Run `npm ci` and `npm run check:manifest` from a Git checkout to check the manifest, references,
+and archive budget. CI also exercises the checker against disposable catalog changes.
