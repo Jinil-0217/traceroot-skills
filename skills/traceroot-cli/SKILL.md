@@ -15,15 +15,15 @@ metadata:
   author: traceroot-ai
   version: "1.0"
 compatibility: >
-  Needs `traceroot` on PATH (`npm install -g traceroot-cli`). Most of the command set is generated
-  from the pinned `@traceroot-ai/tools` version, so `--help` is authoritative for the install in
-  front of you.
+  Needs `traceroot` on PATH (`npm install -g traceroot-cli`), 0.8.0 or later for `evals run`. Most
+  of the command set is generated from the pinned `@traceroot-ai/tools` version, so `--help` is
+  authoritative for the install in front of you.
 ---
 
 # traceroot CLI
 
-Read the traceroot platform from the terminal. This is a router: it names the command that answers a
-question and leaves the flags to `--help`.
+Read the traceroot platform from the terminal, and check a change against an evaluation locally.
+This is a router: it names the command that answers a question and leaves the flags to `--help`.
 
 ## First, establish context
 
@@ -39,7 +39,8 @@ CLI reports as `usage` (exit `2`) with a hint naming the flag, not as an auth fa
 | What happened in this trace? | `traceroot traces get <trace-id> --fields full --json` |
 | Which traces are recent, or match a filter? | `traceroot traces list --json` |
 | Which evaluations exist? | `traceroot evals list --json` |
-| Did that evaluation regress? | `traceroot evals runs list --evaluation-id <id> --json`, then `traceroot evals runs get <run-id> --json` |
+| Did a change regress an evaluation? | `traceroot evals run <file> --baseline <run id> --json` — runs it on this machine against a run an earlier `evals run` printed |
+| How did a recorded run score? | `traceroot evals runs list --evaluation-id <id> --json`, then `traceroot evals runs get <run-id> --json` |
 | What cases went into a run? | `traceroot datasets get <dataset-id> --json` |
 | Did a detector fire? | `traceroot findings list --json` |
 | What keeps going wrong? | `traceroot signals list --status open --json` |
@@ -69,6 +70,8 @@ A merged signal names the signal it moved to in `merged_into_id`; read that one 
   `{"error":{"code":"auth","message":"..."}}`. Branch on the code, never on the message: `2` means
   fix the invocation — a missing `--project` included — `3` means re-auth, `5` is retryable, `4` is
   final.
+- **`evals run` adds two codes:** `17` harness, the evaluation couldn't run, and `18` regressed.
+  `traceroot-eval` says what to do about each, and `traceroot evals run --help` lists the rest.
 
 ## Guardrails
 
@@ -92,6 +95,10 @@ A merged signal names the signal it moved to in `merged_into_id`; read that one 
   export` writes a directory, and `--force` clears a non-empty one. Reading: `traceroot sql --file
   <path>` takes a query from any readable file and sends its contents to the API, so it leaks a
   file rather than clobbering one. Use none of them — print the result and let the user redirect
-  it.
+  it. `evals run` saves its run under `./.traceroot/eval/runs`; give `--baseline` a run id, never a
+  path.
+- **Keep `evals run` local.** Never add `--upload`, `--host`, `--auth-host`, `--env-file` or
+  `--api-key` to it unless the user asked for it, and run only an evaluation file you wrote or the
+  user named.
 - Verifying a trace you have just instrumented belongs to `traceroot-instrument-repo` and
   `traceroot-quickstart`. Don't repeat it here.
