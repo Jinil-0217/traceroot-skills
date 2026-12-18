@@ -38,11 +38,7 @@ invoking this, and re-deriving those costs a round trip to reach the same answer
 ## Workflow
 
 ### 1. API key (non-blocking — skip if you were told it is set)
-traceroot reads `TRACEROOT_API_KEY` from the process environment. The SDK does not load `.env`
-itself, so a key kept there only reaches it if the file is loaded before the SDK import — the
-language reference's snippet already does this (`load_dotenv()` in Python, `import 'dotenv/config'`
-in Node). Do not grep or print the key to
-confirm; if the SDK reports at runtime that it is missing, say so then. If it is **not** set, do not stop: still add the instrumentation (it reads the key from the environment at runtime), and tell the user they must set `TRACEROOT_API_KEY` — found in the traceroot UI under project settings — before running the verification step. Never hardcode or print the key. Only stop early if you cannot determine which service/runtime to instrument (see step 3).
+The SDK reads `TRACEROOT_API_KEY` from the process environment during initialization. Use the env file or credential location supplied by setup. Load the file on the application's normal path before initialization. If application code reads credentials during import, preserve its existing load order. Never inspect or print the key. With no key, complete the code changes and explain how to set the project key before verification.
 
 ### 2. Analyze (read-only — do not edit yet)
 - Detect the runtime (Python or TypeScript/Node.js). Read the dependency manifest (`pyproject.toml`/`requirements.txt` or `package.json`) and scan imports to see what is actually used.
@@ -64,7 +60,9 @@ rather than fetching a docs page. Don't assume a library is unsupported without 
 If the target service is clear and the user asked to instrument now, proceed. If it is ambiguous (monorepo, multiple entrypoints), state your plan in one line and ask before editing.
 
 ### 4. Install + initialize
-Install the SDK and initialize **once, at the entry point the server actually runs, before any LLM library imports**, enabling only the integrations the project actually uses. `if __name__ == "__main__"` does not run under `uvicorn app:app`. Next.js must use `instrumentation.ts` on the Node.js runtime, not the edge runtime. Follow the language reference:
+Use the service directory supplied by the caller. If setup inferred a run command or left a placeholder, use the launcher declared in the service's start script, process configuration, or run instructions. Choose an initialization site that launcher actually runs.
+
+Install the SDK and initialize once per serving process during startup, before the first model call or observed function. Enable the integrations the service uses. Run the existing test command with `TRACEROOT_ENABLED=false` so imports or lazy initialization during tests cannot export test traces. `if __name__ == "__main__"` does not run under `uvicorn app:app`. Next.js must use `instrumentation.ts` on the Node.js runtime, not the edge runtime. Follow the language reference:
 - Python → `references/python-instrument.md`
 - TypeScript/Node.js → `references/ts-instrument.md`
 
@@ -72,7 +70,7 @@ Install the SDK and initialize **once, at the entry point the server actually ru
 Wrap agent entrypoints, tool functions, and key orchestration steps (`@observe` / `observe()`), attaching the user/session context inferred in step 2. Prefer auto-instrumentation; add manual spans only where they add signal (see "What to instrument" in the reference).
 
 ### 6. Verify (required — do not stop early)
-Run a representative flow and log the trace id (`get_current_trace_id()` / `getCurrentTraceId()`) — always report it, whichever path below you take.
+Start the service with the launcher identified in step 4 and exercise a representative flow. Log and report its trace ID (`get_current_trace_id()` / `getCurrentTraceId()`). If the request calls a model, verify that this request's trace contains the corresponding model span.
 
 A good trace has: a descriptive name, model + token usage on LLM spans, proper nesting, and no PII/secrets in inputs.
 

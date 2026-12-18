@@ -2,26 +2,32 @@
 
 ## Initialize once
 
-Call `traceroot.initialize()` at the application entry point, before any LLM library imports. Load env vars first.
+Load the app's environment and call `traceroot.initialize()` before its first model call or observed function. For a script with a main guard, insert initialization before the existing application code inside that guard. Keep only the integrations the project uses.
 
-The process that serves traffic has to run that call. `uvicorn app:app` never executes `if __name__ == "__main__"`, so initialize in the module uvicorn imports. Django: `AppConfig.ready()` when app and model modules do not import an LLM library. `ready()` runs after those modules are imported, so if they do import one, initialize in `asgi.py` or `wsgi.py` before that import. Celery prefork: the `worker_process_init` signal, so each child initializes. A call that only ran in the parent is not in the worker.
+Reuse the app's environment loader if it already supplies the key. If setup selected a file, use its path relative to this module. This example assumes setup selected `.env.local` beside the script.
 
 ```python
+from pathlib import Path
+
 from dotenv import load_dotenv
-load_dotenv()  # must come before traceroot import
 
 import traceroot
 from traceroot import Integration
 
-traceroot.initialize(
-    integrations=[
-        Integration.OPENAI,      # auto-instruments all OpenAI calls
-        Integration.LANGCHAIN,   # auto-instruments LangChain/LangGraph
-        Integration.ANTHROPIC,   # auto-instruments Anthropic calls
-    ]
-    # Use only the integrations present in the project
-)
+if __name__ == "__main__":
+    load_dotenv(Path(__file__).resolve().parent / ".env.local")
+    traceroot.initialize(
+        integrations=[
+            Integration.OPENAI,
+            Integration.LANGCHAIN,
+            Integration.ANTHROPIC,
+        ]
+    )
 ```
+
+A console script calls its configured function directly. Put initialization inside that function. Under `uvicorn app:app`, use the application's lifespan startup if it runs before the first instrumented call. For Django, use `AppConfig.ready()` if it runs early enough, or the serving `asgi.py` or `wsgi.py` entry point if app imports already make instrumented calls. For prefork Celery workers, use `worker_process_init` in each child.
+
+Keep the app's existing environment load order if it reads credentials during import. Run its tests with `TRACEROOT_ENABLED=false`, including tests that import the entry point or call observed functions.
 
 `TRACEROOT_API_KEY` is read from the environment automatically. No need to pass it explicitly.
 

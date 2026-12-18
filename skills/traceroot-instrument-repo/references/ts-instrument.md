@@ -2,7 +2,7 @@
 
 ## Initialize once
 
-Call `TraceRoot.initialize()` at the application entry point, before any LLM library imports. Load env vars first.
+Initialize once in the application's startup function before its first instrumented call. Load environment variables before initialization. Preserve the existing environment load order for modules that read their own credentials during import.
 
 Next.js loads `instrumentation.ts` on the edge runtime too. A top-level import of `@traceroot-ai/traceroot` loads `node:child_process` through git detection, so the edge runtime cannot load that file. Import the SDK and the provider modules inside `register()`, and only when `process.env.NEXT_RUNTIME === 'nodejs'`:
 
@@ -20,24 +20,33 @@ export async function register() {
 }
 ```
 
-Other Node apps import the SDK at the entry point, before any LLM library:
+For a Node service, add the imports to its existing entry module. Keep only the provider imports and entries the service uses.
 
 ```typescript
-import 'dotenv/config'; // must come before TraceRoot import
+import { fileURLToPath } from 'node:url';
+import { config } from 'dotenv';
 import { TraceRoot } from '@traceroot-ai/traceroot';
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import * as lcCallbackManager from '@langchain/core/callbacks/manager';
+```
 
+Insert initialization in the startup path the application already runs, before its first instrumented call. For a framework-managed service, use its startup hook. Reuse the app's environment loader if it already supplies the key. Otherwise, when setup selected a file, resolve its path from the running entry module. This ES module example assumes setup selected `.env.local` beside that module.
+
+```typescript
+config({ path: fileURLToPath(new URL('./.env.local', import.meta.url)) });
 TraceRoot.initialize({
   instrumentModules: {
-    openAI: OpenAI,       // auto-instruments all OpenAI calls
-    anthropic: Anthropic, // auto-instruments Anthropic calls
-    langchain: lcCallbackManager,  // see LangChain note below
+    openAI: OpenAI,
+    anthropic: Anthropic,
+    langchain: lcCallbackManager,
   },
-  // Use only the modules present in the project
 });
 ```
+
+For a CommonJS entry module in the same layout, use `config({ path: require('node:path').join(__dirname, '.env.local') })`.
+
+Run the service's tests with `TRACEROOT_ENABLED=false`. An observed function can initialize the SDK lazily when a project key is present.
 
 `TRACEROOT_API_KEY` is read from the environment automatically. No need to pass it explicitly.
 
@@ -71,15 +80,7 @@ The TS runtime supports fewer frameworks than Python (many agent frameworks are 
 
 ### LangChain note
 
-Pass the callbacks manager module, not the LangChain class:
-
-```typescript
-import * as lcCallbackManager from '@langchain/core/callbacks/manager';
-
-TraceRoot.initialize({
-  instrumentModules: { langchain: lcCallbackManager },
-});
-```
+Pass the callbacks manager module as the `langchain` entry of the same `instrumentModules` object, as shown above. The SDK skips a second `initialize()` call.
 
 ## Add manual spans with `observe()`
 
@@ -160,7 +161,7 @@ updateCurrentSpan({
   output: { response: 'world' },
   model: 'gpt-6-luna',
   modelParameters: { temperature: 0.7, maxTokens: 1024 },
-  usage: { inputTokens: 100, outputTokens: 50 },
+  usage: { input: 100, output: 50 },
 });
 
 updateCurrentTrace({
