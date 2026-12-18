@@ -2,7 +2,7 @@
 
 ## Initialize once
 
-Load the app's environment and call `traceroot.initialize()` before its first model call or observed function. For a script, add it to the entry point that already calls `main()`. Keep only the integrations the project uses.
+Load the app's environment and call `traceroot.initialize()` before its first model call or observed function. For a script with a main guard, insert initialization before the existing application code inside that guard. Keep only the integrations the project uses.
 
 ```python
 from dotenv import load_dotenv
@@ -19,7 +19,6 @@ if __name__ == "__main__":
             Integration.ANTHROPIC,
         ]
     )
-    main()  # the script's existing entry point
 ```
 
 A console script calls its configured function directly. Put initialization inside that function. Under `uvicorn app:app`, use the application's lifespan startup if it runs before the first instrumented call. For Django, use `AppConfig.ready()` if it runs early enough, or the serving `asgi.py` or `wsgi.py` entry point if app imports already make instrumented calls. For prefork Celery workers, use `worker_process_init` in each child.

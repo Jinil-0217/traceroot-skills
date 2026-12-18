@@ -20,7 +20,7 @@ export async function register() {
 }
 ```
 
-For a Node service, put initialization in the startup path the executable already calls. Keep only the provider imports and entries the service uses. If a framework owns startup, put the same initialization in its startup hook.
+For a Node service, add the imports to its existing entry module. Keep only the provider imports and entries the service uses.
 
 ```typescript
 import { config } from 'dotenv';
@@ -28,20 +28,19 @@ import { TraceRoot } from '@traceroot-ai/traceroot';
 import OpenAI from 'openai';
 import Anthropic from '@anthropic-ai/sdk';
 import * as lcCallbackManager from '@langchain/core/callbacks/manager';
+```
 
-async function main() {
-  config();
-  TraceRoot.initialize({
-    instrumentModules: {
-      openAI: OpenAI,
-      anthropic: Anthropic,
-      langchain: lcCallbackManager,
-    },
-  });
-  await startService(); // the application's existing startup
-}
+Insert these calls in the startup path the application already runs, before its first instrumented call. For a framework-managed service, use its startup hook. If the app already loads its environment here, reuse that loader.
 
-void main(); // the executable's existing invocation
+```typescript
+config();
+TraceRoot.initialize({
+  instrumentModules: {
+    openAI: OpenAI,
+    anthropic: Anthropic,
+    langchain: lcCallbackManager,
+  },
+});
 ```
 
 Run the service's tests with `TRACEROOT_ENABLED=false`. An observed function can initialize the SDK lazily when a project key is present.
