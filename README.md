@@ -78,10 +78,15 @@ already installed by an agent requires a new install.
 - Use relative Markdown links or reference definitions for bundled files. Destinations resolve
   relative to the Markdown file. Inline code paths such as `references/guide.md` resolve from
   the skill root. Use the exact filename and include a fragment when linking to a section.
+- Keep the manifest, each `SKILL.md` and linked files in the Git archive. The direct
+  installer skips `metadata.json` and the directories `__pycache__` and `__pypackages__`,
+  so choose another location for files the skill links to.
 - Keep the manifest and each skill file within 1 MiB. For whole-repository archive consumers,
   CI checks a source budget of 4 MiB of tracked files, 1,024 files and directories in total,
   and 240 bytes per repository-relative path. This leaves room for tar headers and compression
   in a consumer that accepts 8 MiB compressed, 16 MiB decompressed and 4,096 archive entries.
 
-Run `npm ci` and `npm run check:manifest` from a Git checkout to check the manifest, references,
-and archive budget. CI also exercises the checker against disposable catalog changes.
+Stage catalog additions and changes to `.gitattributes` before checking locally. Run `npm ci`
+and `npm run check:manifest` from a Git checkout. The checker uses `git archive` and `tar` to
+list the staged skill files as they will ship. CI also exercises the checker against disposable
+catalog changes.

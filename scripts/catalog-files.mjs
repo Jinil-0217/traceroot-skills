@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import MarkdownIt from "markdown-it";
 import { parse } from "yaml";
 
 export const maxFileBytes = 1024 * 1024;
@@ -43,53 +44,57 @@ function skillFiles(root) {
   return files;
 }
 
-// Document paths are relative to the containing file. Backticked references/ paths
-// are the skill-root shorthand used in the installed recipes.
+const markdown = new MarkdownIt("commonmark");
+
+// skills add skips metadata.json at every depth and these cache directories.
+function includedByDirectInstall(path) {
+  const parts = path.split("/");
+  return !parts.includes("metadata.json") &&
+    !parts.slice(0, -1).some((dir) => [".git", "__pycache__", "__pypackages__"].includes(dir));
+}
+
 function checkReferences(text, path, files) {
-  let fence = "";
-  for (const line of text.split(/\r?\n/)) {
-    const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-    if (fence) {
-      if (delimiter && !delimiter[2].trim() && delimiter[1].startsWith(fence)) fence = "";
-      continue;
+  function check(raw, base = posix.dirname(path)) {
+    if (raw === "" || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(raw)) return;
+    const target = raw.split("#")[0];
+    const resolved = posix.join(base, target);
+    if (!target || /[\\%?]/.test(target) || posix.isAbsolute(target) || !files.has(resolved)) {
+      throw new Error(`unresolved local reference in ${path}: ${raw}`);
     }
-    if (delimiter) {
-      fence = delimiter[1];
-      continue;
-    }
-    function check(raw, base) {
-      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(raw)) return;
-      const target = raw.split("#")[0];
-      const resolved = posix.join(base, target);
-      if (!target || /[\\%?]/.test(target) || posix.isAbsolute(target) || !files.has(resolved)) {
-        throw new Error(`unresolved local reference in ${path}: ${raw}`);
+  }
+
+  const env = {};
+  const tokens = markdown.parse(text, env);
+  for (const reference of Object.values(env.references ?? {})) check(reference.href);
+  for (const block of tokens) {
+    for (const token of block.children ?? []) {
+      if (token.type === "link_open") check(token.attrGet("href"));
+      if (token.type === "image") check(token.attrGet("src"));
+      if (token.type === "code_inline" && /^references\/\S+$/.test(token.content)) {
+        check(token.content, "");
       }
     }
-    for (const match of line.matchAll(/`(references\/[^`\s]+)`/g)) check(match[1], "");
-    const prose = line.replace(/`+([^`]*?)`+/g, "");
-    for (const match of prose.matchAll(/\]\(\s*(?:<([^>]+)>|([^\s)]+))/g)) {
-      check(match[1] ?? match[2], posix.dirname(path));
-    }
-    const definition = /^ {0,3}\[[^\]]+\]:\s*(?:<([^>]+)>|(\S+))/.exec(prose);
-    if (definition) check(definition[1] ?? definition[2], posix.dirname(path));
   }
 }
 
-export function checkSkill(skillsDir, name) {
+export function checkSkill(skillsDir, name, archived) {
   checkSegment(name);
   const root = join(skillsDir, name);
-  const files = skillFiles(root);
-  if (!files.has("SKILL.md")) throw new Error(`missing skills/${name}/SKILL.md`);
-  for (const path of files) {
+  const sourceFiles = skillFiles(root);
+  const installedFiles = new Set([...sourceFiles].filter((path) =>
+    archived.has(`skills/${name}/${path}`) && includedByDirectInstall(path)));
+  if (!installedFiles.has("SKILL.md")) throw new Error(`missing skills/${name}/SKILL.md in the installable files`);
+  for (const path of sourceFiles) {
     if (!path.toLowerCase().endsWith(".md")) continue;
-    const text = readFileSync(join(root, path), "utf8");
+    let text = readFileSync(join(root, path), "utf8");
     if (path === "SKILL.md") {
       const frontmatter = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
       const metadata = frontmatter && parse(frontmatter[1]);
       if (metadata?.name !== name || typeof metadata.description !== "string" || !metadata.description.trim()) {
         throw new Error(`skills/${name}/SKILL.md frontmatter must declare its matching name and a description`);
       }
+      text = text.slice(frontmatter[0].length);
     }
-    checkReferences(text, path, files);
+    checkReferences(text, path, installedFiles);
   }
 }

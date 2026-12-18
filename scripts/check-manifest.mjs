@@ -26,7 +26,19 @@ function checkArchiveBudget() {
   }
 }
 
-function checkCatalog() {
+function archivedSkillFiles() {
+  // Use the index so local staged changes and clean CI checkouts get the same
+  // export-ignore handling, including rules on parent directories.
+  const tree = execFileSync("git", ["write-tree"], { cwd: root, encoding: "utf8" }).trim();
+  const archive = execFileSync("git", ["archive", "--format=tar", tree, "--", "skills"], {
+    cwd: root, maxBuffer: 16 * 1024 * 1024,
+  });
+  const paths = execFileSync("tar", ["-tf", "-"], { input: archive, encoding: "utf8" });
+  return new Set(paths.trimEnd().split("\n"));
+}
+
+function checkCatalog(archived) {
+  if (!archived.has("skills/manifest.json")) throw new Error("skills/manifest.json is missing from the Git archive");
   const stat = lstatSync(join(skillsDir, "manifest.json"));
   if (!stat.isFile() || stat.size > maxFileBytes) throw new Error("manifest must be a regular file within the catalog size limit");
   const manifest = readJson("skills/manifest.json");
@@ -53,14 +65,14 @@ function checkCatalog() {
   }
   for (const name of names) {
     if (!dirs.some((entry) => entry.isDirectory() && entry.name === name)) throw new Error(`missing directory skills/${name}`);
-    checkSkill(skillsDir, name);
+    checkSkill(skillsDir, name, archived);
   }
   return names.size;
 }
 
 try {
-  const count = checkCatalog();
   checkArchiveBudget();
+  const count = checkCatalog(archivedSkillFiles());
   const urls = [
     readJson("server.json").remotes?.[0]?.url,
     readJson("gemini-extension.json").mcpServers?.["traceroot-docs"]?.url,
