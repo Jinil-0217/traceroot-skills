@@ -7,7 +7,8 @@
    traceroot key.
 3. Create the eval file (below) and run it: `traceroot evals run eval_weather.py`. It prints the
    run id and each metric's mean.
-   If the CLI is absent from PATH, use `npx -y traceroot-cli@latest evals run` with the same file.
+   If the CLI is missing or too old to recognize `evals run`, replace only the leading
+   `traceroot` with `npx -y traceroot-cli@latest` for this and subsequent commands.
 4. To put the run on traceroot, with each case's trace, add `--upload` (needs a project API key).
 
 ## eval_weather.py

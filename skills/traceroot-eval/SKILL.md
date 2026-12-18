@@ -110,8 +110,10 @@ Full ladder with working code for both runtimes: `references/scorers.md`.
 ### 6. Run
 Define the evaluation **at module level** — `evaluation = Evaluation(...)` in Python,
 `export const evaluation = new Evaluation({...})` in TypeScript — and run the file with
-`traceroot evals run <file>`. Nothing in the file calls `evaluate()` at import. If the CLI answers
-`unknown command 'run'`, it's older than 0.8.0: use `npx -y traceroot-cli@latest evals run <file>`.
+`traceroot evals run <file>`. Nothing in the file calls `evaluate()` at import. If the installed CLI
+reports `unknown command 'run'`, retry the original command from the same directory. Replace only
+the leading `traceroot` with `npx -y traceroot-cli@latest`. Keep every argument, including any
+`--baseline <run id>` or `--upload` the user requested. Use that invocation for subsequent eval steps.
 - Python → `references/python-eval.md`
 - TypeScript/Node.js → `references/ts-eval.md` (the runner needs `tsx`)
 
