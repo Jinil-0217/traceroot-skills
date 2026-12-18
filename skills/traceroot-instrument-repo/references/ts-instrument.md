@@ -157,7 +157,7 @@ updateCurrentSpan({
   output: { response: 'world' },
   model: 'gpt-6-luna',
   modelParameters: { temperature: 0.7, maxTokens: 1024 },
-  usage: { inputTokens: 100, outputTokens: 50 },
+  usage: { input: 100, output: 50 },
 });
 
 updateCurrentTrace({
