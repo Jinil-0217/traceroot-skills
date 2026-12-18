@@ -2,20 +2,29 @@
 
 ## Initialize once
 
-Initialize in the code path that serves requests. In a script, use its main function. For uvicorn, use the application's lifespan startup. For Django, use the startup hook that runs before the first instrumented call. In a prefork Celery worker, initialize each child in `worker_process_init`. A console script invokes its configured function directly.
+Load the app's environment and call `traceroot.initialize()` before its first model call or observed function. For a script, add it to the entry point that already calls `main()`. Keep only the integrations the project uses.
 
 ```python
 from dotenv import load_dotenv
+
 import traceroot
 from traceroot import Integration
 
-def start_service():
+if __name__ == "__main__":
     load_dotenv()
-    traceroot.initialize(integrations=[Integration.OPENAI])
-    # Continue with the service's existing startup.
+    traceroot.initialize(
+        integrations=[
+            Integration.OPENAI,
+            Integration.LANGCHAIN,
+            Integration.ANTHROPIC,
+        ]
+    )
+    main()  # the script's existing entry point
 ```
 
-Use only integrations present in the project. Run tests with `TRACEROOT_ENABLED=false`, including tests that import the entry point or call observed functions.
+A console script calls its configured function directly. Put initialization inside that function. Under `uvicorn app:app`, use the application's lifespan startup if it runs before the first instrumented call. For Django, use `AppConfig.ready()` if it runs early enough, or the serving `asgi.py` or `wsgi.py` entry point if app imports already make instrumented calls. For prefork Celery workers, use `worker_process_init` in each child.
+
+Keep the app's existing environment load order if it reads credentials during import. Run its tests with `TRACEROOT_ENABLED=false`, including tests that import the entry point or call observed functions.
 
 `TRACEROOT_API_KEY` is read from the environment automatically. No need to pass it explicitly.
 

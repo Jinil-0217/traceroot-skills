@@ -20,18 +20,28 @@ export async function register() {
 }
 ```
 
-For a Node service, add the following to its existing startup function. Pass the provider modules the service uses.
+For a Node service, put initialization in the startup path the executable already calls. Keep only the provider imports and entries the service uses. If a framework owns startup, put the same initialization in its startup hook.
 
 ```typescript
 import { config } from 'dotenv';
 import { TraceRoot } from '@traceroot-ai/traceroot';
 import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
+import * as lcCallbackManager from '@langchain/core/callbacks/manager';
 
-function startService() {
+async function main() {
   config();
-  TraceRoot.initialize({ instrumentModules: { openAI: OpenAI } });
-  // Continue with the service's existing startup.
+  TraceRoot.initialize({
+    instrumentModules: {
+      openAI: OpenAI,
+      anthropic: Anthropic,
+      langchain: lcCallbackManager,
+    },
+  });
+  await startService(); // the application's existing startup
 }
+
+void main(); // the executable's existing invocation
 ```
 
 Run the service's tests with `TRACEROOT_ENABLED=false`. An observed function can initialize the SDK lazily when a project key is present.
@@ -68,15 +78,7 @@ The TS runtime supports fewer frameworks than Python (many agent frameworks are 
 
 ### LangChain note
 
-Pass the callbacks manager module, not the LangChain class:
-
-```typescript
-import * as lcCallbackManager from '@langchain/core/callbacks/manager';
-
-TraceRoot.initialize({
-  instrumentModules: { langchain: lcCallbackManager },
-});
-```
+Pass the callbacks manager module as the `langchain` entry of the same `instrumentModules` object, as shown above. The SDK skips a second `initialize()` call.
 
 ## Add manual spans with `observe()`
 
