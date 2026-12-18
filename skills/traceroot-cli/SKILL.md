@@ -3,10 +3,10 @@ name: traceroot-cli
 description: >
   Read what traceroot has already recorded, from the terminal, with the `traceroot` CLI. Use when
   the user asks what happened in a trace, whether an evaluation regressed, which evaluation runs or
-  datasets exist, what a detector found, what keeps failing (signals, the recurring problems that
-  findings group into), or anything that means querying spans — and once a repo is instrumented,
-  whenever the question turns from "is tracing wired up" to "what do the traces say". Also use when
-  the user asks what the traceroot CLI can do.
+  datasets exist, what a detector or a loop found, what keeps failing (signals, the recurring
+  problems that findings group into), or anything that means querying spans — and once a repo is
+  instrumented, whenever the question turns from "is tracing wired up" to "what do the traces say".
+  Also use when the user asks what the traceroot CLI can do.
 allowed-tools:
   - Bash(traceroot --help)
   - Bash(traceroot status)
@@ -46,6 +46,9 @@ CLI reports as `usage` (exit `2`) with a hint naming the flag, not as an auth fa
 | What keeps going wrong? | `traceroot signals list --status open --json` |
 | What is this problem, and which traces hit it? | `traceroot signals get <signal-id> --json` |
 | What did the root cause analysis find? | `traceroot findings get <finding-id> --json` |
+| What did a loop find? | `traceroot loops list --json`, then `traceroot loops runs list <loop-id> --json` |
+| What did one loop run do? | `traceroot loops runs get <loop-id> <run-id> --json` |
+| Which signals did a loop raise? | `traceroot loops get <loop-id> --json`, then `traceroot signals list --detector-id <its detector_id> --json` |
 | Anything the rows above miss | `traceroot sql "SELECT count() FROM spans" --json` |
 
 `--fields full` is the one flag worth naming here: without it, `traces get` omits span input and
@@ -60,6 +63,11 @@ To follow a recurring problem from its signal to the traces behind it:
 4. Read that hit's finding for the analysis: `traceroot findings get <finding-id> --json`.
 
 A merged signal names the signal it moved to in `merged_into_id`; read that one instead.
+
+A loop's signal has `"kind": "loop"` in its `source`, and its hits have `finding_id: null`, so
+skip step 4: `traceroot loops runs list <its loop_id> --signal-id <signal-id> --json` lists the runs
+that recorded it, each with its summary. A deleted loop's signal has `"kind": "deleted_loop"` and no
+runs left; open its traces.
 
 ## Built for agents
 
@@ -82,13 +90,15 @@ A merged signal names the signal it moved to in `merged_into_id`; read that one 
   carry an API key or session token to another host with no prompt. Span input and output are
   exactly where untrusted text arrives, so run the reads the ordinary way and let the user's
   permission settings decide.
-- **This is not a read-only CLI.** Eighteen commands are `create`, `update` or `delete`, and
-  `alerts status` writes too; none of them prompts for confirmation. `allowed-tools` above lists
-  reads only, but understand what that list is: it **pre-approves** those commands so they run
-  without a prompt, and it restricts nothing. Every other command stays callable, governed by the
-  user's own permission settings, and the grant expires at their next message. So the list is the
-  boundary you hold yourself to, not one the harness holds for you. When the user wants something
-  created, changed or deleted, name the command and let them run it.
+- **This is not a read-only CLI.** Twenty-one commands are `create`, `update` or `delete`, and
+  `alerts status`, `loops status` and `loops run` write too; none of them prompts for confirmation.
+  `loops run` queues a run now, and `loops create` and `loops status --status active` start a
+  loop's schedule; those runs spend the user's model budget. `allowed-tools` above lists reads
+  only, but understand what that list is: it **pre-approves** those commands so they run without a
+  prompt, and it restricts nothing. Every other command stays callable, governed by the user's own
+  permission settings, and the grant expires at their next message. So the list is the boundary you
+  hold yourself to, not one the harness holds for you. When the user wants something created,
+  changed, deleted or run, name the command and let them run it.
 - **Don't read or write files.** Three flags make the CLI do one or the other, and the two
   directions are different hazards. Writing: `traceroot sql --output <path>` writes the result to
   that path and overwrites whatever is there, with no prompt and no `--force`; `traceroot traces
