@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.traceroot-ai/traceroot-docs",
+  "title": "traceroot docs",
+  "description": "Search and read the traceroot documentation: setup guides, SDK and CLI reference, and API reference.",
+  "repository": {
+    "url": "https://github.com/traceroot-ai/traceroot",
+    "source": "github",
+    "subfolder": "docs"
+  },
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://traceroot.ai/docs/mcp"
+    }
+  ]
+}

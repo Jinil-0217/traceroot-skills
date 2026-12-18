@@ -1,0 +1,16 @@
+{
+  "name": "traceroot",
+  "displayName": "traceroot",
+  "version": "0.2.0",
+  "description": "traceroot for Cursor: ask about your agent traces, findings and evals over MCP, search the docs, and use skills to set up tracing, the traceroot CLI and evals.",
+  "author": {
+    "name": "traceroot",
+    "email": "founders@traceroot.ai"
+  },
+  "homepage": "https://traceroot.ai",
+  "repository": "https://github.com/traceroot-ai/traceroot-skills",
+  "license": "Apache-2.0",
+  "category": "developer-tools",
+  "keywords": ["observability", "tracing", "evaluation", "ai-agents", "llm", "open-source", "debugging"],
+  "logo": "assets/logo.png"
+}

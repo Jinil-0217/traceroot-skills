@@ -1,58 +1,31 @@
 # Python instrumentation
 
-## Initialize once, on the path that runs the application
+## Initialize once
 
-Call `traceroot.initialize()` where it runs when the application is **run** — inside the entry
-point's `if __name__ == "__main__":` block — and not at module scope. Module scope runs on import,
-and a project's test suite imports its entry point: initialize there and every test that reaches an
-instrumented function exports a trace of its own, each one indistinguishable from the
-application's afterwards. Load the env vars on that same path, beside it.
-
-The order that matters is not the import order. `initialize()` has to run before the first model
-call and before the first `@observe`-decorated function runs: `@observe` starts the SDK itself when
-nothing else has, and a second `initialize()` after that is skipped with a warning, so the
-integrations named here would never be applied. Auto-instrumentation patches the provider library's
-own methods through `wrapt`, which takes effect whatever the import order — so leave the provider
-imports where they are.
+Initialize in the code path that serves requests. In a script, use its main function. For uvicorn, use the application's lifespan startup. For Django, use the startup hook that runs before the first instrumented call. In a prefork Celery worker, initialize each child in `worker_process_init`. A console script invokes its configured function directly.
 
 ```python
 from dotenv import load_dotenv
-
 import traceroot
 from traceroot import Integration
 
-if __name__ == "__main__":
+def start_service():
     load_dotenv()
-    traceroot.initialize(
-        integrations=[
-            Integration.OPENAI,      # auto-instruments all OpenAI calls
-            Integration.LANGCHAIN,   # auto-instruments LangChain/LangGraph
-            Integration.ANTHROPIC,   # auto-instruments Anthropic calls
-        ]
-        # Use only the integrations present in the project
-    )
-    main()  # whatever this entry point already does
+    traceroot.initialize(integrations=[Integration.OPENAI])
+    # Continue with the service's existing startup.
 ```
 
-Three shapes cannot do this. A console script — an entry in `[project.scripts]` or
-`console_scripts` — imports its module and calls the function it names, so the `__main__` block
-never runs: initialize at the top of that function instead. A module another process imports in
-order to run it — uvicorn, gunicorn, a queue worker — has no such block, so initialize at the
-framework's own startup hook instead. And an application that needs its own credentials while it
-is still being imported has to keep the load at module scope.
-
-Whatever the shape, the `__main__` block does not on its own keep the tests from exporting.
-`@observe` starts the SDK by itself whenever `TRACEROOT_API_KEY` is in the environment, however it
-got there — a shell export, a CI secret, a `load_dotenv()` some other module runs on import — so
-run the project's own checks with `TRACEROOT_ENABLED=false` in the environment
-(`TRACEROOT_ENABLED=false pytest`) so that they do not export. None of this belongs in the
-project's test configuration — not a `conftest.py`, not a fixture, not a `pytest.ini`.
+Use only integrations present in the project. Run tests with `TRACEROOT_ENABLED=false`, including tests that import the entry point or call observed functions.
 
 `TRACEROOT_API_KEY` is read from the environment automatically. No need to pass it explicitly.
 
+### Environment
+
+Do not set `TRACEROOT_ENVIRONMENT` and expect a Python service to be tagged. The SDK declares the name in `env.py` and never reads it, and `initialize()` has no `environment` argument, so `traceroot.environment` is never written. That is the attribute the backend stores. `update_current_trace(metadata={"environment": ...})` writes `traceroot.trace.metadata`. It does not set `traceroot.environment`.
+
 ### Supported integrations
 
-TraceRoot auto-instruments many model providers and agent frameworks (OpenAI, Anthropic,
+traceroot auto-instruments many model providers and agent frameworks (OpenAI, Anthropic,
 LangChain/LangGraph, and more). The installed SDK is the current list — read it with the one command below rather than fetching
 a docs page, which costs a network round trip to learn something the package already knows.
 Coverage changes over time, so don't assume a library is unsupported without looking.
@@ -93,6 +66,13 @@ def search(query: str) -> list:
 @observe(name="async_step", type="span")
 async def async_step(input: str) -> str:
     return await process(input)
+
+# A generator keeps the span open until it is exhausted.
+# A function that returns a stream object ends the span at the return.
+@observe(name="stream", type="llm")
+def stream_answer(query: str):
+    for chunk in client.stream(query):
+        yield chunk
 ```
 
 ### `@observe` parameters
@@ -140,7 +120,9 @@ update_current_trace(
 )
 ```
 
-## Flush in short-lived scripts
+## Flush before exit
+
+Scripts and CLIs call flush at the end. A short-lived or serverless handler returns without the process exiting, so it flushes before return. A long-running server also calls it from the SIGTERM and SIGINT handler, then exits. Python registers `atexit`, and that hook does not run on SIGTERM, so a rolling deploy drops the last batch.
 
 ```python
 if __name__ == "__main__":

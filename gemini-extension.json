@@ -1,0 +1,11 @@
+{
+  "name": "traceroot",
+  "version": "0.1.0",
+  "description": "traceroot skills and docs search for Gemini CLI: set up tracing, use the traceroot CLI and run evals for your AI agents.",
+  "mcpServers": {
+    "traceroot-docs": {
+      "url": "https://traceroot.ai/docs/mcp",
+      "type": "http"
+    }
+  }
+}

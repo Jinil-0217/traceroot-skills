@@ -1,0 +1,71 @@
+name: Publish to MCP Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: Server file to publish
+        type: choice
+        options: [server.json, server-traceroot.json]
+        default: server.json
+  push:
+    branches: [main]
+    paths: [server.json, server-traceroot.json]
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # required for OIDC authentication to the MCP Registry
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.21
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the publish step diffs the whole push range, which can span several commits
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      # One file per server. The registry refuses a version it already has, so a
+      # push publishes only the files changed between the commit main pointed at
+      # before the push and the new head, and a manual run publishes the one
+      # file chosen in the form.
+      - name: Publish server to MCP Registry
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_FILE: ${{ inputs.file }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          for file in server.json server-traceroot.json; do
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              [ "$file" = "$INPUT_FILE" ] || continue
+            elif git diff --quiet "$BEFORE_SHA" HEAD -- "$file"; then
+              continue
+            fi
+            ./mcp-publisher publish "$file"
+          done

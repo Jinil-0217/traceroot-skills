@@ -189,6 +189,26 @@ if (misdeclared.length > 0) {
   failed = true;
 }
 
+// The docs MCP server is declared once per client: `server.json` for the MCP
+// registry, `gemini-extension.json` for Gemini CLI and `mcp.json` for the
+// Cursor plugin. Each client needs its own file, so the URL is written three
+// times, and a change to one that misses the others leaves a client pointing
+// at a server that is gone.
+const readJson = (path) => JSON.parse(readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), "utf8"));
+const mcpUrls = {
+  "server.json": readJson("server.json").remotes?.[0]?.url,
+  "gemini-extension.json": readJson("gemini-extension.json").mcpServers?.["traceroot-docs"]?.url,
+  "mcp.json": readJson("mcp.json").mcpServers?.["traceroot-docs"]?.url,
+};
+if (new Set(Object.values(mcpUrls)).size !== 1 || Object.values(mcpUrls).includes(undefined)) {
+  process.stderr.write(
+    `error: the docs MCP URL differs between files (${Object.entries(mcpUrls)
+      .map(([file, url]) => `${file}: ${url ?? "missing"}`)
+      .join(", ")}) — every client must point at the same server.\n`,
+  );
+  failed = true;
+}
+
 if (failed) {
   process.exit(1);
 }
