@@ -4,14 +4,18 @@
 
 Load the app's environment and call `traceroot.initialize()` before its first model call or observed function. For a script with a main guard, insert initialization before the existing application code inside that guard. Keep only the integrations the project uses.
 
+Reuse the app's environment loader if it already supplies the key. If setup selected a file, use its path relative to this module. This example assumes setup selected `.env.local` beside the script.
+
 ```python
+from pathlib import Path
+
 from dotenv import load_dotenv
 
 import traceroot
 from traceroot import Integration
 
 if __name__ == "__main__":
-    load_dotenv()
+    load_dotenv(Path(__file__).resolve().parent / ".env.local")
     traceroot.initialize(
         integrations=[
             Integration.OPENAI,

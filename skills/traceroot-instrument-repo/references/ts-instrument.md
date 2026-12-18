@@ -23,6 +23,7 @@ export async function register() {
 For a Node service, add the imports to its existing entry module. Keep only the provider imports and entries the service uses.
 
 ```typescript
+import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
 import { TraceRoot } from '@traceroot-ai/traceroot';
 import OpenAI from 'openai';
@@ -30,10 +31,10 @@ import Anthropic from '@anthropic-ai/sdk';
 import * as lcCallbackManager from '@langchain/core/callbacks/manager';
 ```
 
-Insert these calls in the startup path the application already runs, before its first instrumented call. For a framework-managed service, use its startup hook. If the app already loads its environment here, reuse that loader.
+Insert initialization in the startup path the application already runs, before its first instrumented call. For a framework-managed service, use its startup hook. Reuse the app's environment loader if it already supplies the key. Otherwise, when setup selected a file, resolve its path from the running entry module. This ES module example assumes setup selected `.env.local` beside that module.
 
 ```typescript
-config();
+config({ path: fileURLToPath(new URL('./.env.local', import.meta.url)) });
 TraceRoot.initialize({
   instrumentModules: {
     openAI: OpenAI,
@@ -42,6 +43,8 @@ TraceRoot.initialize({
   },
 });
 ```
+
+For a CommonJS entry module in the same layout, use `config({ path: require('node:path').join(__dirname, '.env.local') })`.
 
 Run the service's tests with `TRACEROOT_ENABLED=false`. An observed function can initialize the SDK lazily when a project key is present.
 

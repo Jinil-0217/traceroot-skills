@@ -60,7 +60,9 @@ rather than fetching a docs page. Don't assume a library is unsupported without 
 If the target service is clear and the user asked to instrument now, proceed. If it is ambiguous (monorepo, multiple entrypoints), state your plan in one line and ask before editing.
 
 ### 4. Install + initialize
-Use the service directory and run command supplied by the caller when available. Install the SDK and initialize once per serving process during startup, before the first model call or observed function. Enable the integrations the service uses. Run the existing test command with `TRACEROOT_ENABLED=false` so imports or lazy initialization during tests cannot export test traces. `if __name__ == "__main__"` does not run under `uvicorn app:app`. Next.js must use `instrumentation.ts` on the Node.js runtime, not the edge runtime. Follow the language reference:
+Use the service directory supplied by the caller. If setup inferred a run command or left a placeholder, use the launcher declared in the service's start script, process configuration, or run instructions. Choose an initialization site that launcher actually runs.
+
+Install the SDK and initialize once per serving process during startup, before the first model call or observed function. Enable the integrations the service uses. Run the existing test command with `TRACEROOT_ENABLED=false` so imports or lazy initialization during tests cannot export test traces. `if __name__ == "__main__"` does not run under `uvicorn app:app`. Next.js must use `instrumentation.ts` on the Node.js runtime, not the edge runtime. Follow the language reference:
 - Python → `references/python-instrument.md`
 - TypeScript/Node.js → `references/ts-instrument.md`
 
@@ -68,7 +70,7 @@ Use the service directory and run command supplied by the caller when available.
 Wrap agent entrypoints, tool functions, and key orchestration steps (`@observe` / `observe()`), attaching the user/session context inferred in step 2. Prefer auto-instrumentation; add manual spans only where they add signal (see "What to instrument" in the reference).
 
 ### 6. Verify (required — do not stop early)
-Run a representative flow and log the trace id (`get_current_trace_id()` / `getCurrentTraceId()`) — always report it, whichever path below you take.
+Start the service with the launcher identified in step 4 and exercise a representative flow. Log and report its trace ID (`get_current_trace_id()` / `getCurrentTraceId()`). If the request calls a model, verify that this request's trace contains the corresponding model span.
 
 A good trace has: a descriptive name, model + token usage on LLM spans, proper nesting, and no PII/secrets in inputs.
 
