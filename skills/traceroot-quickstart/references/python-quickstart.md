@@ -6,7 +6,7 @@
 2. Set `TRACEROOT_API_KEY` in your `.env` file.
 3. Create `quickstart.py` with the code below.
 4. Run `python quickstart.py` — it prints `trace_id=...`.
-5. Open the traceroot UI → Traces — find the `quickstart.root` trace (search the printed trace id to locate it immediately).
+5. Verify the printed trace id with the CLI: `traceroot traces get <printed-trace-id> --env-file .env --json` (use `npx -y traceroot-cli@latest` in place of `traceroot` if the CLI is not on PATH). Confirm `quickstart.root` contains its `quickstart.step` child. On `not_found` (exit 4), retry a couple of times over about 10 seconds to allow for ingest. On `auth` (exit 3), or if the CLI is unavailable, open the traceroot UI → Traces and search the printed trace id.
 
 ## quickstart.py
 
@@ -27,7 +27,7 @@ def step():
 @observe(name="quickstart.root", type="agent")
 def main():
     result = {"result": step()}
-    print(f"trace_id={get_current_trace_id()}")  # search this in the traceroot UI → Traces
+    print(f"trace_id={get_current_trace_id()}")  # verify this with the traceroot CLI (step 5)
     return result
 
 if __name__ == "__main__":
