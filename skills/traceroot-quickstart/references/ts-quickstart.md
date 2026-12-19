@@ -4,11 +4,11 @@
 
 1. Install dependencies: `npm install @traceroot-ai/traceroot dotenv`
 2. Set `TRACEROOT_API_KEY` in your `.env` file.
-3. Create `quickstart.ts` with the code below.
-4. Run `npx tsx quickstart.ts` — it prints `traceId=...`.
+3. Create `quickstart.mts` with the code below.
+4. Run `npx -y tsx quickstart.mts` — it prints `traceId=...`.
 5. Open the traceroot UI → Traces — find the `quickstart.root` trace (search the printed trace id to locate it immediately).
 
-## quickstart.ts
+## quickstart.mts
 
 ```typescript
 import 'dotenv/config';
@@ -33,12 +33,15 @@ async function main() {
 }
 
 await main();
-await TraceRoot.flush(); // required in short-lived scripts
+await TraceRoot.flush().catch(() => {
+  console.warn('TraceRoot could not export the demo trace');
+  process.exitCode = 1;
+});
 ```
 
 ## Notes
 
-- `await TraceRoot.flush()` is required at the end of scripts — without it, spans may not be exported before the process exits. Use `flush()` rather than `shutdown()`: both are available, but `shutdown()` also stops tracing for the rest of the process.
+- This standalone demo sets a failing exit code if export fails. A printed trace ID alone does not confirm delivery. In application code, warn on flush failure and preserve the application result.
 - `instrumentModules: {}` disables auto-instrumentation; this demo only uses manual `observe()` spans.
 - `observe()` is a function wrapper (not a decorator): pass options and an async callback.
 - To target a self-hosted instance, set `TRACEROOT_HOST_URL` in `.env`.
