@@ -7,15 +7,12 @@ description: >
   project" — for Python or TypeScript/Node.js. Covers datasets, scorers, LLM judges, running an
   evaluation locally with `traceroot evals run`, checking a change against an earlier run, and
   reading metric-first results on the traceroot platform.
-allowed-tools:
-  - Bash(traceroot status)
 metadata:
   author: traceroot-ai
   version: "1.0"
 compatibility: >
   Python uses the `traceroot` package (pip); TypeScript/Node.js uses `@traceroot-ai/traceroot`
-  and `tsx` (npm). Runs go through the traceroot CLI, 0.8.0 or later (`npm install -g
-  traceroot-cli`): local with no traceroot key by default, and `--upload` needs a project API key.
+  and `tsx` (npm). Runs go through the traceroot CLI, 0.8.0 or later: local with no traceroot key by default, and `--upload` needs a project API key.
 ---
 
 # traceroot Eval
@@ -46,6 +43,8 @@ case is debuggable, not just a number.
 - **Never hardcode secrets.** `TRACEROOT_API_KEY` comes from the environment.
 
 ## Before writing code
+
+Use `traceroot` when it is on PATH. Otherwise replace the leading `traceroot` in each CLI example with `npx -y traceroot-cli@latest`, keeping the arguments unchanged.
 
 Turn the workflow below into a checklist (with your todo tool, if you have one) and execute it in order.
 
@@ -111,8 +110,10 @@ Full ladder with working code for both runtimes: `references/scorers.md`.
 ### 6. Run
 Define the evaluation **at module level** — `evaluation = Evaluation(...)` in Python,
 `export const evaluation = new Evaluation({...})` in TypeScript — and run the file with
-`traceroot evals run <file>`. Nothing in the file calls `evaluate()` at import. If the CLI answers
-`unknown command 'run'`, it's older than 0.8.0: update it with `npm install -g traceroot-cli@latest`.
+`traceroot evals run <file>`. Nothing in the file calls `evaluate()` at import. If the installed CLI
+reports `unknown command 'run'`, retry the original command from the same directory. Replace only
+the leading `traceroot` with `npx -y traceroot-cli@latest`. Keep every argument, including any
+`--baseline <run id>` or `--upload` the user requested. Use that invocation for subsequent eval steps.
 - Python → `references/python-eval.md`
 - TypeScript/Node.js → `references/ts-eval.md` (the runner needs `tsx`)
 

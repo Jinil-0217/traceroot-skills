@@ -8,6 +8,8 @@
    traceroot key.
 3. Create the eval file (below) and run it: `traceroot evals run eval-weather.ts`. It prints the
    run id and each metric's mean.
+   If the CLI is missing or too old to recognize `evals run`, replace only the leading
+   `traceroot` with `npx -y traceroot-cli@latest` for this and subsequent commands.
 4. To put the run on traceroot, with each case's trace, add `--upload` (needs a project API key).
 
 Node 20.6 or later. Everything eval-related is exported from the package root — there is no
