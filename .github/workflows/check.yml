@@ -7,6 +7,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
 
 jobs:
   check:
@@ -18,8 +19,8 @@ jobs:
         with:
           node-version: 20
 
-      # No `npm ci` and no npm cache: this repository is skill text only, so
-      # it has no dependencies and no lockfile. The check is plain Node against
-      # the files in the tree.
-      - name: Manifest matches the skill directories
+      - run: npm ci
+      - name: Validate the public catalog
         run: npm run check:manifest
+      - name: Test catalog changes
+        run: node --test scripts/check-manifest.test.mjs
