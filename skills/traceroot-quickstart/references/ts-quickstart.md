@@ -32,11 +32,14 @@ async function main() {
   });
 }
 
-await main();
-await TraceRoot.flush().catch(() => {
-  console.warn('TraceRoot could not export the demo trace');
-  process.exitCode = 1;
-});
+try {
+  await main();
+} finally {
+  await TraceRoot.flush().catch(() => {
+    console.warn('TraceRoot could not export the demo trace');
+    process.exitCode = 1;
+  });
+}
 ```
 
 ## Notes

@@ -176,11 +176,14 @@ updateCurrentTrace({
 
 ## Flush before exit
 
-Flush before a script exits or a serverless handler returns. In a long-running server, await the same guarded flush in the existing graceful shutdown hook after in-flight work drains. Keep the framework's signal and exit handling. A rejected export should leave the application result intact.
+Put the flush in a `finally` block around a script's work or a serverless handler's invocation so it also runs when the application throws. Catch a rejected flush inside that block to preserve the application's result or original error. In a long-running server, await the guarded flush in the existing graceful shutdown hook after in-flight work drains.
 
 ```typescript
-await runMyScript();
-await TraceRoot.flush().catch(() => console.warn('TraceRoot could not export buffered spans'));
+try {
+  await runMyScript();
+} finally {
+  await TraceRoot.flush().catch(() => console.warn('TraceRoot could not export buffered spans'));
+}
 ```
 
 > Use `flush()`, not `shutdown()`. `flush()` exports what is buffered and leaves tracing running; `shutdown()` tears the provider down and disables the global OpenTelemetry API, so in a reused serverless container later invocations lose spans — and spans started with `startSpan()` never recover.
