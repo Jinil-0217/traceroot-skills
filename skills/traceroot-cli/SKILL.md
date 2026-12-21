@@ -82,8 +82,9 @@ runs left; open its traces.
   carrying the matching string code, one of `usage`, `auth`, `not_found`, `network`, `internal`:
   `{"error":{"code":"auth","message":"..."}}`. Branch on the code, never on the message: `2` means
   fix the invocation (including a missing `--project`). On `3`, recover using the intended credential:
-  - **Expired saved browser session:** run `traceroot login` in an interactive terminal without
-    `--api-key` or a key-providing `--env-file`. Choose to sign in again when prompted.
+  - **Expired saved browser session:** ask the user to run `traceroot login` in their own terminal
+    without `--api-key` or a key-providing `--env-file` and choose to sign in again when prompted.
+    After they finish, retry the original read.
   - **Project key:** retry the read with `--env-file <path>` pointing to a user-specified file
     containing only a valid `TRACEROOT_API_KEY`. A saved session takes precedence over a shell key. Never ask for the key in chat.
   On `5`, retry. On `4`, check the ID.
