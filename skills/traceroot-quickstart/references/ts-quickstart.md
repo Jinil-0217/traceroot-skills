@@ -4,11 +4,11 @@
 
 1. Install dependencies: `npm install @traceroot-ai/traceroot dotenv`
 2. Set `TRACEROOT_API_KEY` in your `.env` file.
-3. Create `quickstart.ts` with the code below.
-4. Run `npx tsx quickstart.ts` — it prints `traceId=...`.
-5. Verify the printed trace id with the CLI: `traceroot traces get <printed-trace-id> --env-file .env --json` (use `npx -y traceroot-cli@latest` in place of `traceroot` if the CLI is not on PATH). Confirm `quickstart.root` contains its `quickstart.step` child. On `not_found` (exit 4), retry a couple of times over about 10 seconds to allow for ingest. On `auth` (exit 3), or if the CLI is unavailable, open the traceroot UI → Traces and search the printed trace id.
+3. Create `quickstart.mts` with the code below.
+4. Run `npx -y tsx quickstart.mts` — it prints `traceId=...`. Run the demo and the step 5 lookup in a shell where the settings in `.env` are the ones the demo actually uses: `dotenv/config` does not override `TRACEROOT_API_KEY` or `TRACEROOT_HOST_URL` already exported in your shell, while the CLI's `--env-file` prefers the file, so a mismatch can send the lookup to a different project or instance than the demo exported to. Unset any stale exported values (or make them match `.env`) before running both steps.
+5. Verify the printed trace id with the CLI: `traceroot traces get <printed-trace-id> --env-file .env --json` (use `npx -y traceroot-cli@latest` in place of `traceroot` if the CLI is not on PATH). Confirm `quickstart.root` contains its `quickstart.step` child. On `not_found` (exit 4), retry a couple of times over about 10 seconds to allow for ingest; if the trace is still missing after the last retry, continue to step 6 of the quickstart skill. On `auth` (exit 3), or if the CLI is unavailable, give the user the printed trace id, say that delivery is unconfirmed, and have them search that id in the traceroot UI → Traces.
 
-## quickstart.ts
+## quickstart.mts
 
 ```typescript
 import 'dotenv/config';
@@ -32,13 +32,19 @@ async function main() {
   });
 }
 
-await main();
-await TraceRoot.flush(); // required in short-lived scripts
+try {
+  await main();
+} finally {
+  await TraceRoot.flush().catch(() => {
+    console.warn('TraceRoot flush failed. Check the project key, tracing endpoint and exporter logs.');
+    process.exitCode = 1;
+  });
+}
 ```
 
 ## Notes
 
-- `await TraceRoot.flush()` is required at the end of scripts — without it, spans may not be exported before the process exits. Use `flush()` rather than `shutdown()`: both are available, but `shutdown()` also stops tracing for the rest of the process.
+- The demo sets exit code 1 if the final `TraceRoot.flush()` rejects. An export already running in the background can fail after that call resolves and leave the exit code at 0. Look up the printed trace ID in step 5 and verify both `quickstart.root` and its `quickstart.step` child to confirm delivery.
 - `instrumentModules: {}` disables auto-instrumentation; this demo only uses manual `observe()` spans.
-- `observe()` is a function wrapper (not a decorator); pass options and an async callback.
+- `observe()` is a function wrapper (not a decorator): pass options and an async callback.
 - To target a self-hosted instance, set `TRACEROOT_HOST_URL` in `.env`.
