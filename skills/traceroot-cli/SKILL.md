@@ -81,11 +81,11 @@ runs left; open its traces.
   network, `1` internal — and under `--json` a failure also prints a parseable envelope on stderr
   carrying the matching string code, one of `usage`, `auth`, `not_found`, `network`, `internal`:
   `{"error":{"code":"auth","message":"..."}}`. Branch on the code, never on the message: `2` means
-  fix the invocation (including a missing `--project`). On `3`, ask the user to run `traceroot login` in an interactive
-  terminal without `--api-key` or a key-providing `--env-file`. If prompted about the saved login,
-  choose to sign in again and follow the browser prompt. To use a project key instead, retry the read with
-  `--env-file <path>` pointing to a user-specified file containing only `TRACEROOT_API_KEY`.
-  A saved browser session takes precedence over a key set in the shell. Never ask for the key in chat.
+  fix the invocation (including a missing `--project`). On `3`, recover using the intended credential:
+  - **Expired saved browser session:** run `traceroot login` in an interactive terminal without
+    `--api-key` or a key-providing `--env-file`. Choose to sign in again when prompted.
+  - **Project key:** retry the read with `--env-file <path>` pointing to a user-specified file
+    containing only a valid `TRACEROOT_API_KEY`. A saved session takes precedence over a shell key. Never ask for the key in chat.
   On `5`, retry. On `4`, check the ID.
 - **`evals run` adds two codes:** `17` harness, the evaluation couldn't run, and `18` regressed.
   `traceroot-eval` says what to do about each, and `traceroot evals run --help` lists the rest.
