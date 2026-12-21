@@ -36,7 +36,7 @@ try {
   await main();
 } finally {
   await TraceRoot.flush().catch(() => {
-    console.warn('TraceRoot could not export the demo trace');
+    console.warn('TraceRoot flush failed. Check the project key, tracing endpoint and exporter logs.');
     process.exitCode = 1;
   });
 }

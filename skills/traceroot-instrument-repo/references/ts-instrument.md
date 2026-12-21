@@ -182,7 +182,7 @@ Put the flush in a `finally` block around a script's work or a serverless handle
 try {
   await runMyScript();
 } finally {
-  await TraceRoot.flush().catch(() => console.warn('TraceRoot could not export buffered spans'));
+  await TraceRoot.flush().catch(() => console.warn('TraceRoot flush failed. Check the exporter logs and the configured tracing endpoint.'));
 }
 ```
 
