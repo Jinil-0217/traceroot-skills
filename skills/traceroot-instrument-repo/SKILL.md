@@ -72,7 +72,7 @@ Wrap agent entrypoints, tool functions, and key orchestration steps (`@observe` 
 ### 6. Verify (required — do not stop early)
 Start the service with the launcher identified in step 4 and exercise a representative flow. Log and report its trace ID (`get_current_trace_id()` / `getCurrentTraceId()`). If the request calls a model, verify that this request's trace contains the corresponding model span.
 
-A good trace has: a descriptive name, model + token usage on LLM spans, proper nesting, and no PII or secrets in inputs or outputs. If an observed function captures sensitive arguments or results, disable the corresponding capture option in the language reference. For provider spans, use the SDK's export redaction hook. Recheck with synthetic data.
+A good trace has: a descriptive name, model + token usage on LLM spans, proper nesting, and no PII or secrets in inputs or outputs. For sensitive arguments or results, turn off automatic input or output capture on the observed function. Explicit writes through `update_current_span` (Python) or `updateCurrentSpan` (TypeScript) still record the values you pass. Omit sensitive fields from those calls or sanitize them before recording. For provider spans, use the SDK's export redaction hook. Verify the exported trace with synthetic data.
 
 **If the CLI is installed** (from step 2) and can read with the app's key (`traceroot status --env-file <file holding the key>` succeeds), check the trace yourself — don't hand this to the user:
 

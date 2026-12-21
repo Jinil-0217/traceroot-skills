@@ -41,7 +41,7 @@ await TraceRoot.flush().catch(() => {
 
 ## Notes
 
-- This standalone demo sets a failing exit code if export fails. A printed trace ID alone does not confirm delivery. In application code, warn on flush failure and preserve the application result.
+- The demo sets exit code 1 if the final `TraceRoot.flush()` rejects. An export already running in the background can fail after that call resolves and leave the exit code at 0. Look up the printed trace ID in step 5 and verify both `quickstart.root` and its `quickstart.step` child to confirm delivery.
 - `instrumentModules: {}` disables auto-instrumentation; this demo only uses manual `observe()` spans.
 - `observe()` is a function wrapper (not a decorator): pass options and an async callback.
 - To target a self-hosted instance, set `TRACEROOT_HOST_URL` in `.env`.

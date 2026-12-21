@@ -95,7 +95,7 @@ def stream_answer(query: str):
 | `type` | `str` | `"span"` | `"span"`, `"tool"`, `"agent"`, or `"llm"` |
 | `metadata` | `dict` | `None` | Static metadata to attach |
 | `tags` | `list[str]` | `None` | Tags for filtering |
-| `capture_input`, `capture_output` | `bool` | `True` | Set either to `False` to omit the function arguments or return value, respectively. |
+| `capture_input`, `capture_output` | `bool` | `True` | Set either to `False` to disable automatic capture of arguments or the return value, respectively. Omit or sanitize sensitive fields passed explicitly to `update_current_span`. |
 
 For content captured by provider integrations, pass a redaction function to `traceroot.initialize(redact=...)` that removes sensitive content attributes before export.
 

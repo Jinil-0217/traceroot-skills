@@ -45,7 +45,8 @@ and retry once with the same arguments.
 | Which evaluations exist? | `traceroot evals list --json` |
 | Did a change regress an evaluation? | `traceroot evals run <file> --baseline <run id> --json` — runs it on this machine against a run an earlier `evals run` printed |
 | How did a recorded run score? | `traceroot evals runs list --evaluation-id <id> --json`, then `traceroot evals runs get <run-id> --json` |
-| What cases went into a run? | Read `dataset_version_id` from `traceroot evals runs get <run-id> --json`, then run `traceroot datasets versions get <dataset_version_id> --json`. |
+| Which cases have recorded results? | Run `traceroot evals runs get <run-id> --json`, then open its `run_url` for per-case results. A filtered or interrupted run can cover only part of the source dataset. |
+| Which dataset version supplied the cases? | Read `dataset_version_id` from the run. When present, use `traceroot datasets versions get <dataset_version_id> --json` to inspect the source cases. Follow `next_cursor` with `--cursor` for more. |
 | Did a detector fire? | `traceroot findings list --json` |
 | What keeps going wrong? | `traceroot signals list --status open --json` |
 | What is this problem, and which traces hit it? | `traceroot signals get <signal-id> --json` |
@@ -80,9 +81,11 @@ runs left; open its traces.
   network, `1` internal — and under `--json` a failure also prints a parseable envelope on stderr
   carrying the matching string code, one of `usage`, `auth`, `not_found`, `network`, `internal`:
   `{"error":{"code":"auth","message":"..."}}`. Branch on the code, never on the message: `2` means
-  fix the invocation (including a missing `--project`). On `3`, ask the user to run `traceroot login`
-  and approve it in their browser, or set `TRACEROOT_API_KEY` in their environment. Never ask for
-  the key in chat. On `5`, retry. On `4`, check the ID.
+  fix the invocation (including a missing `--project`). On `3`, renew an expired browser session with
+  `traceroot login` and approve it in the browser. To use a project key instead, retry the read with
+  `--env-file <path>` pointing to a user-specified file containing only `TRACEROOT_API_KEY`.
+  A saved browser session takes precedence over a key set in the shell. Never ask for the key in chat.
+  On `5`, retry. On `4`, check the ID.
 - **`evals run` adds two codes:** `17` harness, the evaluation couldn't run, and `18` regressed.
   `traceroot-eval` says what to do about each, and `traceroot evals run --help` lists the rest.
 

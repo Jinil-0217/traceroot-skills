@@ -130,7 +130,7 @@ for await (const chunk of answer) {
 | `type` | `string` | `'span'` | `'span'`, `'tool'`, `'agent'`, or `'llm'` |
 | `metadata` | `object` | — | Static metadata to attach |
 | `tags` | `string[]` | — | Tags for filtering |
-| `captureInput`, `captureOutput` | `boolean` | `true` | Set either to `false` to omit the function arguments or return value, respectively. |
+| `captureInput`, `captureOutput` | `boolean` | `true` | Set either to `false` to disable automatic capture of arguments or the return value, respectively. Omit or sanitize sensitive fields passed explicitly to `updateCurrentSpan`. |
 
 For content captured by provider integrations, pass a `redact` function to `TraceRoot.initialize()` that removes sensitive content attributes before export.
 
